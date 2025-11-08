@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Admin Dashboard</h2>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Total Complaints</h5>
+                <p class="card-text fs-3">{{ analytics.get('total', 0) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Resolved</h5>
+                <p class="card-text fs-3">{{ analytics.get('resolved', 0) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">In Progress</h5>
+                <p class="card-text fs-3">{{ analytics.get('in_progress', 0) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Pending</h5>
+                <p class="card-text fs-3">{{ analytics.get('pending', 0) }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Complaints by Category</h5>
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Monthly Complaint Trend</h5>
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('admin_dashboard') }}" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="status" class="form-label">Filter by Status</label>
+                <select id="status" name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="Pending" {% if filters.status == 'Pending' %}selected{% endif %}>Pending</option>
+                    <option value="In Progress" {% if filters.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                    <option value="Resolved" {% if filters.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="category" class="form-label">Filter by Category</label>
+                <select id="category" name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% set categories = ['Electricity', 'Water', 'Food', 'Cleanliness', 'Internet', 'Furniture', 'Noise', 'Security', 'Maintenance', 'Other'] %}
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<h3 class="mb-3">All Complaints</h3>
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Student</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Title</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Date Filed</th>
+                        <th scope="col">Proof</th>
+                        <th scope="col" style="min-width: 250px;">Update Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if complaints %}
+                        {% for complaint in complaints %}
+                        <tr>
+                            <td>{{ complaint.id }}</td>
+                            <td>
+                                {{ complaint.student_name }}<br>
+                                <small class="text-muted">{{ complaint.student_email }}</small>
+                            </td>
+                            <td>{{ complaint.category }}</td>
+                            <td>{{ complaint.title }}</td>
+                            <td>{{ complaint.description }}</td>
+                            <td>{{ complaint.date_filed | safe | truncate(16, True) }}</td>
+                            <td>
+                                {% if complaint.proof_path and complaint.proof_path != 'uploads/' %}
+                                    <a href="{{ url_for('uploaded_file', filename=complaint.proof_path.split('/')[-1]) }}" target="_blank">View File</a>
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('update_complaint', complaint_id=complaint.id) }}">
+                                    <div class="mb-2">
+                                        <select name="status" class="form-select form-select-sm">
+                                            <option value="Pending" {% if complaint.status == 'Pending' %}selected{% endif %}>Pending</option>
+                                            <option value="In Progress" {% if complaint.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                            <option value="Resolved" {% if complaint.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <textarea name="admin_remark" class="form-control form-control-sm" rows="2" placeholder="Add a remark...">{{ complaint.admin_remark if complaint.admin_remark != 'N/A' }}</textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm w-100">Update</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center">No complaints found.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+
+<script>
+    // Get analytics data from Flask/Jinja2
+    const analyticsData = {{ analytics | tojson | safe }};
+
+    // 1. Category Pie Chart
+    const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    const categoryStats = analyticsData.category_stats || {};
+    new Chart(categoryCtx, {
+        type: 'pie',
+        data: {
+            labels: Object.keys(categoryStats),
+            datasets: [{
+                label: 'Complaints by Category',
+                data: Object.values(categoryStats),
+                backgroundColor: [
+                    '#0d6efd', '#6c757d', '#198754', '#dc3545', '#ffc107',
+                    '#0dcaf0', '#212529', '#fd7e14', '#6610f2', '#20c997'
+                ],
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true
+        }
+    });
+
+    // 2. Monthly Trend Line Chart
+    const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+    const monthlyTrend = analyticsData.monthly_trend || {};
+    new Chart(monthlyCtx, {
+        type: 'line',
+        data: {
+            labels: Object.keys(monthlyTrend),
+            datasets: [{
+                label: 'Complaints per Month',
+                data: Object.values(monthlyTrend),
+                fill: false,
+                borderColor: '#0d6efd',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        // Ensure only whole numbers on y-axis
+                        precision: 0
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}
